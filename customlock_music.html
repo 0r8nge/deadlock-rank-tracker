@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><title>CLM</title>
+<!-- CustomLock Music bridge. Deadlock's in-game browser panel only opens https:// pages, so CustomLock opens this one
+     (hidden) and it talks to CustomLock_Music.cmd on the player's own PC (http://127.0.0.1:27493). Same handshake as the
+     settings page: CustomLock changes the #hash ("#p.N" = send the state, "#c=next.N" = run a command) and reads the
+     answer from the page title ("CLM:{...}"). "?cover=N" shows the album cover instead. Nothing leaves the PC. -->
+<script>
+var B = 'http://127.0.0.1:27493', n = 0, last = '', cover = /[?&]cover=(\d+)/.exec(location.search);
+function get(u, cb) { var x = new XMLHttpRequest(); x.open('GET', B + u, true); x.timeout = 2000;
+  x.onload = function () { cb(x.status === 200 ? x.responseText : null); }; x.onerror = x.ontimeout = function () { cb(null); }; x.send(); }
+function poll() { get('/np?t=' + new Date().getTime(), function (t) { n++; document.title = 'CLM:' + (t ? t.replace(/^\{/, '{"n":' + n + ',') : '{"down":1,"n":' + n + '}'); }); }
+function onHash() { var h = location.hash; if (h === last) return; last = h;
+  var m = /c=(playpause|next|prev|folder)/.exec(h); if (m) get('/cmd/' + m[1], function () { setTimeout(poll, 300); }); else poll(); }
+if (!cover) { window.onhashchange = onHash; onHash(); setInterval(poll, 3000); }
+</script></head>
+<body style="margin:0;background:#000;overflow:hidden">
+<script>if (cover) document.write('<img src="' + B + '/art?v=' + cover[1] + '" style="width:100vw;height:100vh;object-fit:cover;display:block">');</script>
+</body></html>
