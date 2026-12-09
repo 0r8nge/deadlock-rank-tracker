@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><title>CLN</title>
+<!-- CustomLock's online bridge (round 40). Deadlock's HUD can't make web requests itself, so CustomLock opens this page in a
+     hidden in-game browser panel and asks it things through the #hash; the page answers in its title ("CLN:{...}") -
+     the same handshake as the settings and music pages next to it.
+       upd                         the newest CustomLock version on GameBanana (for the update notice)
+       list / get / share / delete / report   the profile gallery, on the gallery server (GALLERY below)
+     Upload this file next to customlock_music.html on GitHub Pages. Set GALLERY to your gallery server's address. -->
+<script>
+var GALLERY = 'https://customlock-gallery.0range.uk';      // the Cloudflare Tunnel hostname of the Mac mini's gallery server
+var GB_MOD = 753488;                                              // CustomLock on GameBanana
+var last = '';
+function answer(n, o) { o.n = n; document.title = 'CLN:' + JSON.stringify(o); }
+function req(method, url, body, cb) {
+  var x = new XMLHttpRequest(), done = false;
+  function fin(o) { if (!done) { done = true; cb(o); } }
+  x.open(method, url, true); x.timeout = 9000;
+  if (body) x.setRequestHeader('Content-Type', 'application/json');
+  x.onload = function () { var j = null; try { j = JSON.parse(x.responseText); } catch (e) { } fin(j && typeof j === 'object' ? j : { ok: false, error: 'bad answer (' + x.status + ')' }); };
+  x.onerror = function () { fin({ ok: false, error: 'offline' }); };
+  x.ontimeout = function () { fin({ ok: false, error: 'offline' }); };
+  x.send(body ? JSON.stringify(body) : null);
+}
+function q(o) { var s = []; for (var k in o) if (o[k] !== undefined && o[k] !== null) s.push(encodeURIComponent(k) + '=' + encodeURIComponent(o[k])); return s.join('&'); }
+function run(m) {
+  var a = m.a || {}, n = m.n;
+  if (m.op === 'upd') {
+    req('GET', 'https://gamebanana.com/apiv11/Mod/' + GB_MOD + '?_csvProperties=_sVersion,_sName,_tsDateUpdated', null, function (j) {
+      answer(n, j && j._sVersion ? { ok: true, v: String(j._sVersion).slice(0, 16), t: j._tsDateUpdated || 0 } : { ok: false, error: (j && j.error) || 'no version' });
+    });
+  }
+  else if (m.op === 'list') req('GET', GALLERY + '/list?' + q({ sort: a.sort === 'new' ? 'new' : 'top', page: a.page | 0 }), null, function (j) { answer(n, j); });
+  else if (m.op === 'get') req('GET', GALLERY + '/get?' + q({ id: a.id, use: a.use ? 1 : 0 }), null, function (j) { answer(n, j); });
+  else if (m.op === 'share') req('POST', GALLERY + '/share', { name: a.name, author: a.author, code: a.code, look: a.look, owner: a.owner }, function (j) { answer(n, j); });
+  else if (m.op === 'delete') req('POST', GALLERY + '/delete', { id: a.id, owner: a.owner }, function (j) { answer(n, j); });
+  else if (m.op === 'report') req('POST', GALLERY + '/report', { id: a.id }, function (j) { answer(n, j); });
+  else answer(n, { ok: false, error: 'unknown' });
+}
+function onHash() {
+  var h = location.hash.slice(1); if (!h || h === last) return; last = h;
+  var m = null; try { m = JSON.parse(decodeURIComponent(h)); } catch (e) { return; }
+  if (m && typeof m === 'object') run(m);
+}
+window.onhashchange = onHash; onHash();
+</script></head><body></body></html>
