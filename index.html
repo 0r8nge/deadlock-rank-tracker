@@ -276,8 +276,17 @@
       var c = {};
       try { c = JSON.parse(localStorage.getItem("rt_cfg") || "{}") || {}; } catch (e) { c = {}; }
       if (req.set) { Object.keys(req.set).forEach(function (k) { c[k] = req.set[k]; }); try { localStorage.setItem("rt_cfg", JSON.stringify(c)); } catch (e) { c.err = String(e); } }
-      c.n = req.n || 0;
-      document.title = "RC:" + JSON.stringify(c);
+      // 2026-12-15: CustomLock's settings ("cl") and Orange Track's share this one entry, and the game only passes on the
+      // first 4096 characters of a title - with Orange Track's "last" match in front, CustomLock's settings were cut off.
+      // A mod that names its entries (keys) gets just those; a full answer goes in pieces (RX:) when it's long
+      var out = c;
+      if (Object.prototype.toString.call(req.keys) === "[object Array]") {
+        out = { k: 1 };
+        req.keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(c, k)) out[k] = c[k]; });
+        if (c.err) out.err = c.err;
+      }
+      out.n = req.n || 0;
+      send("RC:", out);
       return;
     }
     if (!req || !req.ids || !req.ids.length) { document.title = "RT:alive"; return; }
