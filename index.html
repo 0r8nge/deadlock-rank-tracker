@@ -20,6 +20,64 @@
   }
 
   var outbox = null, CHUNK = 2400;
+  // ---- CustomLock's last seen switch for copies before 1.43 (see the "cfg" answer) ----
+  var CL_MIN = "1.43";
+  function verNum(v) { return String(v || "").replace(/^v/i, "").split(".").map(function (x) { return parseInt(x, 10) || 0; }); }
+  function clOld(v) { if (!v) return true; var x = verNum(v), y = verNum(CL_MIN); for (var i = 0; i < Math.max(x.length, y.length); i++) { var p = x[i] || 0, q = y[i] || 0; if (p !== q) return p < q; } return false; }
+  var LZK = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  function lzHas(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function lzPack(s) {                                    // lz-string's algorithm, 6 bits per character
+      var dict = {}, make = {}, w = "", grow = 2, size = 3, nb = 2, out = [], val = 0, pos = 0;
+      function bits(n, x) { for (var k = 0; k < n; k++) { val = (val << 1) | (x & 1); x >>= 1; if (pos === 5) { pos = 0; out.push(LZK.charAt(val)); val = 0; } else pos++; } }
+      function emit(w) {
+          if (lzHas(make, w)) {
+              var cc = w.charCodeAt(0);
+              if (cc < 256) { bits(nb, 0); bits(8, cc); } else { bits(nb, 1); bits(16, cc); }
+              if (--grow === 0) { grow = Math.pow(2, nb); nb++; }
+              delete make[w];
+          } else bits(nb, dict[w]);
+          if (--grow === 0) { grow = Math.pow(2, nb); nb++; }
+      }
+      for (var i = 0; i < s.length; i++) {
+          var c = s.charAt(i);
+          if (!lzHas(dict, c)) { dict[c] = size++; make[c] = true; }
+          var wc = w + c;
+          if (lzHas(dict, wc)) w = wc; else { emit(w); dict[wc] = size++; w = c; }
+      }
+      if (w !== "") emit(w);
+      bits(nb, 2);
+      for (;;) { val = val << 1; if (pos === 5) { out.push(LZK.charAt(val)); break; } pos++; }
+      return out.join("");
+  }
+  function lzUnpack(s) {                                  // null if it isn't one
+      s = String(s || ""); if (!s) return null;
+      var dict = [0, 1, 2], grow = 4, size = 4, nb = 3, res = [], w, c, cc, entry, ix = 1, dval = LZK.indexOf(s.charAt(0)), dpos = 32, guard = 0;
+      function rd(n) { var r = 0, p = 1, m = Math.pow(2, n); while (p !== m) { var b = dval & dpos; dpos >>= 1; if (dpos === 0) { dpos = 32; dval = LZK.indexOf(s.charAt(ix++)); } if (b > 0) r |= p; p <<= 1; } return r; }
+      var nx = rd(2);
+      if (nx === 0) c = String.fromCharCode(rd(8)); else if (nx === 1) c = String.fromCharCode(rd(16)); else return nx === 2 ? "" : null;
+      dict[3] = c; w = c; res.push(c);
+      for (;;) {
+          if (ix > s.length || ++guard > 2000000) return null;
+          cc = rd(nb);
+          if (cc === 0) { dict[size++] = String.fromCharCode(rd(8)); cc = size - 1; grow--; }
+          else if (cc === 1) { dict[size++] = String.fromCharCode(rd(16)); cc = size - 1; grow--; }
+          else if (cc === 2) return res.join("");
+          if (grow === 0) { grow = Math.pow(2, nb); nb++; }
+          if (typeof dict[cc] === "string") entry = dict[cc]; else if (cc === size) entry = w + w.charAt(0); else return null;
+          res.push(entry); dict[size++] = w + entry.charAt(0); grow--; w = entry;
+          if (grow === 0) { grow = Math.pow(2, nb); nb++; }
+      }
+  }
+  // the settings with tabMap.seen false, packed the way they came (plain, or "Z1:" + lz); null if it's off already or unreadable
+  function clSeenOff(v) {
+    var o = null, packed = typeof v === "string";
+    try { o = packed ? (v.indexOf("Z1:") === 0 ? JSON.parse(lzUnpack(v.slice(3)) || "null") : null) : JSON.parse(JSON.stringify(v)); } catch (e) { o = null; }
+    if (!o || typeof o !== "object") return null;
+    if (!o.tabMap || typeof o.tabMap !== "object") o.tabMap = {};
+    if (o.tabMap.seen === false) return null;
+    o.tabMap.seen = false;
+    return packed ? "Z1:" + lzPack(JSON.stringify(o)) : o;
+  }
   function send(prefix, obj) {
     var s = JSON.stringify(obj);
     if (s.length <= 3800) { document.title = prefix + s; return; }
@@ -284,6 +342,14 @@
         out = { k: 1 };
         req.keys.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(c, k)) out[k] = c[k]; });
         if (c.err) out.err = c.err;
+      }
+      // 2026-12-19: CustomLock before 1.43 could show where an enemy really was if you clicked their last seen marker on the
+      // minimap. A copy that doesn't say it's 1.43 or newer (clv) gets its settings with Last seen switched off - only in
+      // the answer to a load, never stored over - and clSeenOff is kept so 1.43 can switch it back on once
+      var seenOff = !req.set && Object.prototype.hasOwnProperty.call(out, "cl") && clOld(req.clv) ? clSeenOff(out.cl) : null;
+      if (seenOff) {
+        var o2 = {}; Object.keys(out).forEach(function (k) { o2[k] = out[k]; }); o2.cl = seenOff; out = o2;
+        if (!c.clSeenOff) { c.clSeenOff = 1; try { localStorage.setItem("rt_cfg", JSON.stringify(c)); } catch (e) { } }
       }
       out.n = req.n || 0;
       send("RC:", out);
