@@ -2,12 +2,18 @@
 <!-- CustomLock's online bridge (round 40). Deadlock's HUD can't make web requests itself, so CustomLock opens this page in a
      hidden in-game browser panel and asks it things through the #hash; the page answers in its title ("CLN:{...}") -
      the same handshake as the settings and music pages next to it.
-       upd                         the newest CustomLock version on GameBanana (for the update notice)
+       upd                         the newest CustomLock version on GameBanana (for the update notice), and MIN / WHY / OFF below
        list / get / share / delete / report   the profile gallery, on the gallery server (GALLERY below)
      Upload this file next to customlock_music.html on GitHub Pages. Set GALLERY to your gallery server's address. -->
 <script>
 var GALLERY = 'https://customlock-gallery.0range.uk';      // the Cloudflare Tunnel hostname of the Mac mini's gallery server
 var GB_MOD = 753488;                                              // CustomLock on GameBanana
+// The oldest CustomLock still allowed (1.43 and newer read these; 1.42 and older only see the update notice). A copy older
+// than MIN gets a notice it can't skip, saying WHY, and the parts in OFF are switched off until it's updated ("seen" = Last
+// seen is the only one so far). To force everyone onto a new version: put it on GameBanana first, then raise MIN to it.
+var MIN = '1.43';
+var WHY = 'clicking an enemy\'s last seen marker on the minimap could show where they really were';
+var OFF = ['seen'];
 var last = '';
 function answer(n, o) { o.n = n; document.title = 'CLN:' + JSON.stringify(o); }
 function req(method, url, body, cb) {
@@ -25,7 +31,7 @@ function run(m) {
   var a = m.a || {}, n = m.n;
   if (m.op === 'upd') {
     req('GET', 'https://gamebanana.com/apiv11/Mod/' + GB_MOD + '?_csvProperties=_sVersion,_sName,_tsDateUpdated', null, function (j) {
-      answer(n, j && j._sVersion ? { ok: true, v: String(j._sVersion).slice(0, 16), t: j._tsDateUpdated || 0 } : { ok: false, error: (j && j.error) || 'no version' });
+      answer(n, j && j._sVersion ? { ok: true, v: String(j._sVersion).slice(0, 16), t: j._tsDateUpdated || 0, min: MIN, why: WHY, off: OFF } : { ok: false, error: (j && j.error) || 'no version', min: MIN, why: WHY, off: OFF });
     });
   }
   else if (m.op === 'list') req('GET', GALLERY + '/list?' + q({ sort: a.sort === 'new' ? 'new' : 'top', page: a.page | 0 }), null, function (j) { answer(n, j); });
