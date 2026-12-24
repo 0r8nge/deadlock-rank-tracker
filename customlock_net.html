@@ -8,7 +8,7 @@
 <script>
 var GALLERY = 'https://customlock-gallery.0range.uk';      // the Cloudflare Tunnel hostname of the Mac mini's gallery server
 var GB_MOD = 753488;                                              // CustomLock on GameBanana
-// The oldest CustomLock still allowed (1.43 and newer read these; 1.42 and older only see the update notice). A copy older
+// The oldest CustomLock still allowed (1.441 has no Last seen, so 1.43 and 1.44 have it switched off here; 1.43 and newer read these; 1.42 and older only see the update notice). A copy older
 // than MIN gets a notice it can't skip, saying WHY, and the parts in OFF are switched off until it's updated ("seen" = Last
 // seen is the only one so far). To force everyone onto a new version: put it on GameBanana first, then raise MIN to it.
 var MIN = '1.441';
@@ -46,5 +46,5 @@ function onHash() {
   var m = null; try { m = JSON.parse(decodeURIComponent(h)); } catch (e) { return; }
   if (m && typeof m === 'object') run(m);
 }
-window.onhashchange = onHash; onHash();
+if (window.top === window.self) { window.onhashchange = onHash; onHash(); }      // (not inside another website's frame)
 </script></head><body></body></html>
