@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CustomLock Music helper</title>
 <!-- The download page for CustomLock's music helper. CustomLock (the Deadlock HUD mod) opens it from Esc > CustomLock >
-     Music > Get the music helper. Put CustomLock_Music.cmd in this same folder. No scripts, nothing loaded from elsewhere. -->
+     Music > Get the music helper. Put CustomLock_Music.cmd in this same folder. The only script counts the downloads
+     (the gallery server, /count): GitHub Pages doesn't. -->
 <style>
   :root { color-scheme: dark; --bg: #0b0a09; --card: #161412; --line: #2c2823; --text: #ffefd7; --muted: #b9ab97; --dim: #7d7366; --accent: #ec9719; }
   * { box-sizing: border-box; }
@@ -45,7 +46,8 @@
   <p>See what's playing in Spotify, Apple Music or YouTube on your CustomLock HUD, and pause or skip it without leaving the game.
      Deadlock's HUD can't see other apps, so a small helper on your PC tells CustomLock what's playing.</p>
 
-  <a class="dl" href="CustomLock_Music.cmd" download="CustomLock_Music.cmd">Download CustomLock_Music.cmd <small>about 22 KB</small></a>
+  <a class="dl" href="CustomLock_Music.cmd" download="CustomLock_Music.cmd" id="dl">Download CustomLock_Music.cmd <small>about 22 KB</small></a>
+  <p class="note" id="count" hidden></p>
   <p class="note">Opened this in the Steam overlay and nothing downloaded? Open this page in your usual browser instead:<br>
      <code>https://0r8nge.github.io/deadlock-rank-tracker/customlock-music/</code></p>
 
@@ -442,5 +444,20 @@ switch ($mode) {
 }</pre><!--/SOURCE-->
   </div>
 </main>
+<script>
+// How many times it's been downloaded. The button works the same if the counter can't be reached.
+(function () {
+  var API = "https://customlock-gallery.0range.uk/count";
+  function show(r) { return r.json().then(function (j) {
+    if (!j.ok || !(j.n > 0)) return;
+    var c = document.getElementById("count"); c.textContent = j.n.toLocaleString("en-GB") + (j.n === 1 ? " download" : " downloads"); c.hidden = false;
+  }); }
+  function no() { }
+  fetch(API + "?what=music").then(show).catch(no);
+  document.getElementById("dl").addEventListener("click", function () {
+    fetch(API, { method: "POST", body: '{"what":"music"}', keepalive: true }).then(show).catch(no);
+  });
+})();
+</script>
 </body>
 </html>
