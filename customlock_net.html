@@ -11,8 +11,8 @@ var GB_MOD = 753488;                                              // CustomLock 
 // The oldest CustomLock still allowed (1.441 has no Last seen, so 1.43 and 1.44 have it switched off here; 1.43 and newer read these; 1.42 and older only see the update notice). A copy older
 // than MIN gets a notice it can't skip, saying WHY, and the parts in OFF are switched off until it's updated ("seen" = Last
 // seen is the only one so far). To force everyone onto a new version: put it on GameBanana first, then raise MIN to it.
-var MIN = '1.441';
-var WHY = 'Last seen has been removed from CustomLock because it gave an unfair advantage';
+var MIN = '1.50';
+var WHY = 'Visual overhaul, new features and bug fixes for the christmas update';
 var OFF = ['seen'];
 var last = '';
 function answer(n, o) { o.n = n; document.title = 'CLN:' + JSON.stringify(o); }
